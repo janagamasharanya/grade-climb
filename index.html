@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Grade Climb: F to A+</title>
+  <style>
+    :root {
+      --bg-slate: #0f172a;
+      --bg-slate-light: #1e293b;
+      --panel-bg: rgba(15, 23, 42, 0.9);
+      --border-subtle: rgba(148, 163, 184, 0.22);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-gold: #facc15;
+      --accent-green: #4ade80;
+      --accent-blue: #38bdf8;
+      --accent-red: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 20%, #1e293b 0%, #0f172a 65%, #020617 100%);
+      color: var(--text-main);
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 12px;
+    }
+
+    .game-shell {
+      position: relative;
+      width: 480px;
+      height: 720px;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 24px);
+      aspect-ratio: 480 / 720;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow:
+        0 25px 60px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(148, 163, 184, 0.2),
+        0 0 40px rgba(56, 189, 248, 0.08);
+      background: #0f172a;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Sound toggle */
+    .sound-btn {
+      position: absolute;
+      top: 78px;
+      right: 12px;
+      z-index: 20;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(15, 23, 42, 0.72);
+      color: #f8fafc;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .sound-btn:hover {
+      background: rgba(30, 41, 59, 0.9);
+      transform: scale(1.06);
+    }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 22px;
+      text-align: center;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #fde047;
+      background: rgba(250, 204, 21, 0.14);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      margin-bottom: 6px;
+      background: linear-gradient(135deg, #ffffff 0%, #bae6fd 50%, #fde047 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      max-width: 360px;
+      line-height: 1.4;
+    }
+
+    .legend-card {
+      width: 100%;
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .legend-header {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      line-height: 1.25;
+      background: rgba(15, 23, 42, 0.55);
+      padding: 6px 8px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .legend-icon {
+      font-size: 18px;
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+
+    .icon-green { background: rgba(74, 222, 128, 0.18); box-shadow: 0 0 10px rgba(74, 222, 128, 0.35); }
+    .icon-blue { background: rgba(56, 189, 248, 0.18); box-shadow: 0 0 10px rgba(56, 189, 248, 0.35); }
+    .icon-gold { background: rgba(250, 204, 21, 0.22); box-shadow: 0 0 10px rgba(250, 204, 21, 0.45); }
+    .icon-red { background: rgba(248, 113, 113, 0.2); box-shadow: 0 0 10px rgba(248, 113, 113, 0.38); }
+    .icon-iron { background: rgba(148, 163, 184, 0.2); box-shadow: 0 0 10px rgba(148, 163, 184, 0.35); }
+
+    .legend-name {
+      font-weight: 700;
+      color: #f1f5f9;
+      display: block;
+      font-size: 11px;
+    }
+
+    .legend-desc {
+      color: #cbd5e1;
+      font-size: 10.5px;
+    }
+
+    .fever-tip {
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.2);
+      font-size: 11.5px;
+      color: #fde047;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .controls-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(51, 65, 85, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .primary-btn {
+      width: 100%;
+      max-width: 260px;
+      padding: 13px 24px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #0f172a;
+      background: linear-gradient(135deg, #4ade80 0%, #38bdf8 100%);
+      box-shadow: 0 10px 25px rgba(56, 189, 248, 0.35);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 30px rgba(56, 189, 248, 0.45);
+    }
+
+    .primary-btn:active {
+      transform: translateY(0);
+    }
+
+    /* Summary Screen */
+    .final-grade-badge {
+      width: 92px;
+      height: 92px;
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 44px;
+      font-weight: 900;
+      margin: 8px 0 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+      max-width: 320px;
+      margin-bottom: 22px;
+    }
+
+    .stat-box {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <canvas id="gameCanvas" width="480" height="720"></canvas>
+    <button id="soundToggle" class="sound-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+
+    <!-- Start Overlay -->
+    <div id="startOverlay" class="overlay">
+      <div class="title-pill">60-Second Semester Arcade</div>
+      <h1>Grade Climb: F to A+</h1>
+      <p class="subtitle">Catch study materials to boost your GPA, dodge distractions, and climb from <strong>F</strong> to <strong>A+</strong> before finals end!</p>
+
+      <div class="legend-card">
+        <div class="legend-header">
+          <span>Collectibles &amp; Hazards</span>
+          <span>60s Semester</span>
+        </div>
+        <div class="legend-grid">
+          <div class="legend-item">
+            <span class="legend-icon icon-green">📄</span>
+            <div>
+              <span class="legend-name">A+ Sheet</span>
+              <span class="legend-desc">+15 GPA · +100 pts</span>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon icon-blue">📓</span>
+            <div>
+              <span class="legend-name">Lab Notebook</span>
+              <span class="legend-desc">+25 GPA · +180 pts (Fast)</span>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon icon-gold">⭐</span>
+            <div>
+              <span class="legend-name">Extra Credit</span>
+              <span class="legend-desc">+40 GPA · 3.5s Shield</span>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon icon-red">❌</span>
+            <div>
+              <span class="legend-name">Pop Quiz</span>
+              <span class="legend-desc">-25 GPA (Warning !)</span>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon icon-red">📱</span>
+            <div>
+              <span class="legend-name">Phone Ping</span>
+              <span class="legend-desc">Stuns you for 1.4s</span>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon icon-iron">⚓</span>
+            <div>
+              <span class="legend-name">Backlog Anchor</span>
+              <span class="legend-desc">-1 Full Grade (Warning !)</span>
+            </div>
+          </div>
+        </div>
+        <div class="fever-tip">🔥 Catch 5 study items in a row for EXAM FEVER (5s 2× Points &amp; Hazard Clear!)</div>
+      </div>
+
+      <p class="controls-hint">
+        Move with <span class="kbd">←</span> <span class="kbd">→</span>, <span class="kbd">A</span> <span class="kbd">D</span>, or <strong>Drag / Touch</strong>
+      </p>
+
+      <button id="startBtn" class="primary-btn">Start Semester</button>
+    </div>
+
+    <!-- Game Over / Victory Overlay -->
+    <div id="endOverlay" class="overlay hidden">
+      <div id="endPill" class="title-pill">Semester Complete</div>
+      <h1 id="endTitle">Finals Are Over!</h1>
+      <p id="endSubtitle" class="subtitle">Here is your official transcript for the semester.</p>
+
+      <div id="finalGradeBadge" class="final-grade-badge">A+</div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-label">Total Score</div>
+          <div id="finalScore" class="stat-value">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Max Streak</div>
+          <div id="finalStreak" class="stat-value">0</div>
+        </div>
+      </div>
+
+      <button id="replayBtn" class="primary-btn">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = 480;
+      const H = 720;
+
+      const startOverlay = document.getElementById('startOverlay');
+      const endOverlay = document.getElementById('endOverlay');
+      const startBtn = document.getElementById('startBtn');
+      const replayBtn = document.getElementById('replayBtn');
+      const soundToggle = document.getElementById('soundToggle');
+
+      const endPill = document.getElementById('endPill');
+      const endTitle = document.getElementById('endTitle');
+      const endSubtitle = document.getElementById('endSubtitle');
+      const finalGradeBadge = document.getElementById('finalGradeBadge');
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalStreakEl = document.getElementById('finalStreak');
+
+      // Grade progression
+      const GRADES = [
+        { label: 'F',  color: '#ef4444', bg: '#7f1d1d', glow: 'rgba(239, 68, 68, 0.5)' },
+        { label: 'D',  color: '#f97316', bg: '#7c2d12', glow: 'rgba(249, 115, 22, 0.5)' },
+        { label: 'C',  color: '#eab308', bg: '#713f12', glow: 'rgba(234, 179, 8, 0.5)' },
+        { label: 'B',  color: '#38bdf8', bg: '#0c4a6e', glow: 'rgba(56, 189, 248, 0.5)' },
+        { label: 'A',  color: '#4ade80', bg: '#14532d', glow: 'rgba(74, 222, 128, 0.5)' },
+        { label: 'A+', color: '#fde047', bg: '#854d0e', glow: 'rgba(250, 204, 21, 0.7)' }
+      ];
+
+      // Item definitions
+      const ITEM_TYPES = {
+        assignment: {
+          emoji: '📄',
+          label: '+15 GPA',
+          kind: 'study',
+          gpa: 15,
+          score: 100,
+          halo: '#4ade80',
+          speedMult: 1.0,
+          radius: 22,
+          warning: false
+        },
+        notebook: {
+          emoji: '📓',
+          label: '+25 GPA',
+          kind: 'study',
+          gpa: 25,
+          score: 180,
+          halo: '#38bdf8',
+          speedMult: 1.38,
+          radius: 22,
+          warning: false
+        },
+        star: {
+          emoji: '⭐',
+          label: 'SHIELD',
+          kind: 'study',
+          gpa: 40,
+          score: 300,
+          halo: '#facc15',
+          speedMult: 1.12,
+          radius: 23,
+          warning: false
+        },
+        quiz: {
+          emoji: '❌',
+          label: '-25 GPA',
+          kind: 'hazard',
+          gpa: -25,
+          score: 0,
+          halo: '#f87171',
+          speedMult: 1.2,
+          radius: 21,
+          warning: true,
+          warningDuration: 0.5
+        },
+        phone: {
+          emoji: '📱',
+          label: 'STUN!',
+          kind: 'hazard',
+          gpa: 0,
+          score: 0,
+          halo: '#fb7185',
+          speedMult: 1.08,
+          radius: 21,
+          warning: false
+        },
+        anchor: {
+          emoji: '⚓',
+          label: '-1 GRADE',
+          kind: 'hazard',
+          gpa: 0,
+          score: 0,
+          halo: '#94a3b8',
+          speedMult: 1.28,
+          radius: 23,
+          warning: true,
+          warningDuration: 0.5
+        }
+      };
+
+      // --- Web Audio API Retro Synthesizer ---
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration, type = 'sine', volume = 0.12, slideTo = null, delay = 0) {
+        const ctxAudio = ensureAudio();
+        if (!ctxAudio || !soundEnabled) return;
+        const now = ctxAudio.currentTime + delay;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctxAudio.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      const SFX = {
+        catchGood() {
+          playTone(523.25, 0.09, 'triangle', 0.13);
+          playTone(659.25, 0.12, 'triangle', 0.12, null, 0.05);
+        },
+        catchStar() {
+          playTone(587.33, 0.08, 'sine', 0.13);
+          playTone(783.99, 0.09, 'sine', 0.13, null, 0.06);
+          playTone(1046.5, 0.16, 'triangle', 0.14, null, 0.12);
+        },
+        levelUp() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            playTone(f, 0.14, 'square', 0.08, null, i * 0.065);
+          });
+        },
+        fever() {
+          [440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => {
+            playTone(f, 0.15, 'sawtooth', 0.07, null, i * 0.055);
+          });
+        },
+        hitHazard() {
+          playTone(190, 0.18, 'sawtooth', 0.14, 75);
+          playTone(130, 0.2, 'square', 0.09, 55, 0.04);
+        },
+        stun() {
+          playTone(340, 0.08, 'square', 0.1, 220);
+          playTone(220, 0.12, 'square', 0.1, 140, 0.08);
+        },
+        blocked() {
+          playTone(740, 0.08, 'sine', 0.13, 980);
+        },
+        gameOver() {
+          [523.25, 659.25, 783.99].forEach((f, i) => {
+            playTone(f, 0.18, 'triangle', 0.12, null, i * 0.09);
+          });
+        }
+      };
+
+      soundToggle.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundToggle.textContent = soundEnabled ? '🔊' : '🔇';
+        if (soundEnabled) ensureAudio();
+      });
+
+      // --- Game State ---
+      const HUD_HEIGHT = 70;
+      const FLOOR_Y = H - 64;
+
+      let state = 'start'; // 'start' | 'playing' | 'ended'
+      let timeLeft = 60.0;
+      let score = 0;
+      let gpa = 0; // 0..100
+      let gradeIndex = 0; // 0=F .. 5=A+
+      let streak = 0;
+      let maxStreak = 0;
+      let shieldTimer = 0;
+      let feverTimer = 0;
+      let shakeTimer = 0;
+      let shakeIntensity = 0;
+      let spawnTimer = 0;
+      let lastTime = 0;
+      let bgTime = 0;
+
+      const player = {
+        x: W / 2,
+        y: FLOOR_Y - 30,
+        width: 48,
+        height: 62,
+        vx: 0,
+        speed: 370,
+        stunTimer: 0,
+        facing: 1,
+        walkPhase: 0
+      };
+
+      let items = [];
+      let warnings = [];
+      let particles = [];
+      let popups = [];
+
+      // Input state
+      const keys = { left: false, right: false };
+      let pointerActive = false;
+      let pointerTargetX = null;
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          keys.left = true;
+          pointerTargetX = null;
+        }
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          keys.right = true;
+          pointerTargetX = null;
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      });
+
+      function getCanvasX(clientX) {
+        const rect = canvas.getBoundingClientRect();
+        return ((clientX - rect.left) / rect.width) * W;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state !== 'playing') return;
+        ensureAudio();
+        pointerActive = true;
+        pointerTargetX = getCanvasX(e.clientX);
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!pointerActive || state !== 'playing') return;
+        pointerTargetX = getCanvasX(e.clientX);
+      });
+
+      canvas.addEventListener('pointerup', () => {
+        pointerActive = false;
+        pointerTargetX = null;
+      });
+
+      canvas.addEventListener('pointercancel', () => {
+        pointerActive = false;
+        pointerTargetX = null;
+      });
+
+      // --- Helpers ---
+      function spawnParticles(x, y, color, count = 14, speed = 150) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+          const spd = speed * (0.45 + Math.random() * 0.75);
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 35,
+            size: 2.5 + Math.random() * 3.5,
+            color,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8
+          });
+        }
+      }
+
+      function addPopup(x, y, text, color = '#ffffff', size = 16) {
+        popups.push({
+          x: Math.max(54, Math.min(W - 54, x)),
+          y,
+          text,
+          color,
+          size,
+          vy: -55,
+          life: 1.0,
+          maxLife: 1.0
+        });
+      }
+
+      function triggerShake(intensity = 7, duration = 0.24) {
+        shakeIntensity = intensity;
+        shakeTimer = duration;
+      }
+
+      function resetGame() {
+        timeLeft = 60.0;
+        score = 0;
+        gpa = 0;
+        gradeIndex = 0;
+        streak = 0;
+        maxStreak = 0;
+        shieldTimer = 0;
+        feverTimer = 0;
+        shakeTimer = 0;
+        spawnTimer = 0.35;
+
+        player.x = W / 2;
+        player.vx = 0;
+        player.stunTimer = 0;
+        player.walkPhase = 0;
+
+        items = [];
+        warnings = [];
+        particles = [];
+        popups = [];
+
+        state = 'playing';
+        startOverlay.classList.add('hidden');
+        endOverlay.classList.add('hidden');
+        ensureAudio();
+      }
+
+      startBtn.addEventListener('click', resetGame);
+      replayBtn.addEventListener('click', resetGame);
+
+      function endGame() {
+        state = 'ended';
+        SFX.gameOver();
+
+        const g = GRADES[gradeIndex];
+        finalGradeBadge.textContent = g.label;
+        finalGradeBadge.style.color = g.color;
+        finalGradeBadge.style.background = `radial-gradient(circle at 30% 30%, ${g.bg}, #0f172a)`;
+        finalGradeBadge.style.boxShadow = `0 12px 35px ${g.glow}`;
+
+        finalScoreEl.textContent = score.toLocaleString();
+        finalStreakEl.textContent = maxStreak;
+
+        if (gradeIndex >= 4) {
+          endPill.textContent = gradeIndex === 5 ? "Dean's List Perfection!" : 'Honor Roll Finish!';
+          endTitle.textContent = gradeIndex === 5 ? 'You Reached A+!' : 'Great Semester!';
+          endSubtitle.textContent = 'Outstanding focus under pressure. Your GPA is gleaming!';
+        } else if (gradeIndex >= 2) {
+          endPill.textContent = 'Semester Complete';
+          endTitle.textContent = 'Solid Effort!';
+          endSubtitle.textContent = 'You passed the semester. Catch a few more streaks for an A+!';
+        } else {
+          endPill.textContent = 'Academic Probation';
+          endTitle.textContent = 'Finals Got Tough!';
+          endSubtitle.textContent = 'Dodge those Pop Quizzes and Backlogs next time!';
+        }
+
+        endOverlay.classList.remove('hidden');
+      }
+
+      // --- Spawning Logic ---
+      function pickItemType() {
+        const r = Math.random();
+        // Slightly higher hazard pressure as grade climbs, while keeping plenty of study items
+        const hazardBias = Math.min(0.12, gradeIndex * 0.022);
+        if (r < 0.36 - hazardBias * 0.4) return 'assignment';
+        if (r < 0.57 - hazardBias * 0.3) return 'notebook';
+        if (r < 0.68) return 'star';
+        if (r < 0.81 + hazardBias * 0.3) return 'quiz';
+        if (r < 0.91 + hazardBias * 0.6) return 'phone';
+        return 'anchor';
+      }
+
+      function spawnItemOrWarning() {
+        const key = pickItemType();
+        const def = ITEM_TYPES[key];
+        const x = 36 + Math.random() * (W - 72);
+        const baseSpeed = (165 + gradeIndex * 24) * def.speedMult;
+
+        if (def.warning) {
+          warnings.push({
+            x,
+            y: HUD_HEIGHT + 24,
+            timer: def.warningDuration,
+            maxTimer: def.warningDuration,
+            typeKey: key,
+            speed: baseSpeed
+          });
+        } else {
+          items.push({
+            x,
+            y: HUD_HEIGHT - 12,
+            typeKey: key,
+            def,
+            speed: baseSpeed,
+            wobbleSeed: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      // --- Grade / GPA Updates ---
+      function applyGpaChange(delta) {
+        if (delta > 0) {
+          if (gradeIndex === GRADES.length - 1) {
+            gpa = Math.min(100, gpa + delta);
+            return;
+          }
+          gpa += delta;
+          while (gpa >= 100 && gradeIndex < GRADES.length - 1) {
+            gpa -= 100;
+            gradeIndex++;
+            SFX.levelUp();
+            const g = GRADES[gradeIndex];
+            addPopup(player.x, player.y - 54, `PROMOTED TO ${g.label}!`, g.color, 18);
+            spawnParticles(player.x, player.y - 20, g.color, 24, 210);
+            if (gradeIndex === GRADES.length - 1) {
+              gpa = 100;
+            }
+          }
+        } else if (delta < 0) {
+          gpa = Math.max(0, gpa + delta);
+        }
+      }
+
+      function triggerFeverMode() {
+        feverTimer = 5.0;
+        SFX.fever();
+        addPopup(W / 2, H * 0.38, '🔥 EXAM FEVER! 2× POINTS!', '#fde047', 20);
+
+        // Clear all active hazards & hazard warnings
+        items = items.filter((item) => {
+          if (item.def.kind === 'hazard') {
+            spawnParticles(item.x, item.y, '#fde047', 14, 140);
+            return false;
+          }
+          return true;
+        });
+        warnings = [];
+      }
+
+      // --- Update Loop ---
+      function update(dt) {
+        bgTime += dt;
+        if (state !== 'playing') return;
+
+        // Countdown timer
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          endGame();
+          return;
+        }
+
+        // Timers
+        if (shieldTimer > 0) shieldTimer = Math.max(0, shieldTimer - dt);
+        if (feverTimer > 0) feverTimer = Math.max(0, feverTimer - dt);
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+        if (player.stunTimer > 0) player.stunTimer = Math.max(0, player.stunTimer - dt);
+
+        // Player movement
+        let moveDir = 0;
+        if (player.stunTimer <= 0) {
+          if (keys.left) moveDir -= 1;
+          if (keys.right) moveDir += 1;
+
+          if (moveDir !== 0) {
+            player.vx = moveDir * player.speed;
+            player.x += player.vx * dt;
+            player.facing = moveDir;
+            player.walkPhase += dt * 14;
+          } else if (pointerTargetX !== null) {
+            const diff = pointerTargetX - player.x;
+            if (Math.abs(diff) > 3) {
+              const step = Math.sign(diff) * Math.min(Math.abs(diff), player.speed * 1.35 * dt);
+              player.x += step;
+              player.facing = Math.sign(diff);
+              player.walkPhase += dt * 14;
+            } else {
+              player.vx = 0;
+            }
+          } else {
+            player.vx = 0;
+          }
+        } else {
+          player.vx = 0;
+        }
+
+        player.x = Math.max(30, Math.min(W - 30, player.x));
+
+        // Spawning
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnItemOrWarning();
+          // Spawn frequency increases slightly with each grade promotion
+          const baseInterval = Math.max(0.36, 0.84 - gradeIndex * 0.075);
+          spawnTimer = baseInterval * (0.78 + Math.random() * 0.44);
+        }
+
+        // Update warnings
+        for (let i = warnings.length - 1; i >= 0; i--) {
+          const w = warnings[i];
+          w.timer -= dt;
+          if (w.timer <= 0) {
+            const def = ITEM_TYPES[w.typeKey];
+            items.push({
+              x: w.x,
+              y: HUD_HEIGHT + 16,
+              typeKey: w.typeKey,
+              def,
+              speed: w.speed,
+              wobbleSeed: Math.random() * Math.PI * 2
+            });
+            warnings.splice(i, 1);
+          }
+        }
+
+        // Update falling items & check collisions
+        const catchTop = player.y - 34;
+        const catchBottom = player.y + 24;
+        const catchHalfW = 30;
+
+        for (let i = items.length - 1; i >= 0; i--) {
+          const item = items[i];
+          item.y += item.speed * dt;
+          item.wobbleSeed += dt * 3.5;
+
+          const hitX = Math.abs(item.x - player.x) < catchHalfW + item.def.radius * 0.55;
+          const hitY = item.y + item.def.radius * 0.5 >= catchTop && item.y - item.def.radius * 0.5 <= catchBottom;
+
+          if (hitX && hitY) {
+            handleItemCatch(item);
+            items.splice(i, 1);
+            continue;
+          }
+
+          // Missed bottom
+          if (item.y - item.def.radius > FLOOR_Y + 6) {
+            if (item.def.kind === 'study') {
+              if (streak > 0) {
+                streak = 0;
+              }
+            }
+            items.splice(i, 1);
+          }
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 260 * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Update popups
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pop = popups[i];
+          pop.y += pop.vy * dt;
+          pop.life -= dt;
+          if (pop.life <= 0) popups.splice(i, 1);
+        }
+      }
+
+      function handleItemCatch(item) {
+        const def = item.def;
+        const mult = feverTimer > 0 ? 2 : 1;
+
+        if (def.kind === 'study') {
+          streak += 1;
+          if (streak > maxStreak) maxStreak = streak;
+
+          const gainedGpa = def.gpa * mult;
+          const gainedScore = def.score * mult;
+          score += gainedScore;
+
+          if (item.typeKey === 'star') {
+            shieldTimer = 3.5;
+            SFX.catchStar();
+            addPopup(item.x, item.y - 12, `+${gainedGpa} GPA · SHIELD!`, '#fde047', 16);
+          } else {
+            SFX.catchGood();
+            addPopup(
+              item.x,
+              item.y - 12,
+              `+${gainedGpa} GPA${mult > 1 ? ' (2×)' : ''}`,
+              def.halo,
+              15
+            );
+          }
+
+          spawnParticles(item.x, item.y, def.halo, 14, 155);
+          applyGpaChange(gainedGpa);
+
+          if (streak > 0 && streak % 5 === 0) {
+            triggerFeverMode();
+          }
+        } else {
+          // Hazard
+          if (shieldTimer > 0) {
+            SFX.blocked();
+            addPopup(player.x, player.y - 44, 'BLOCKED!', '#38bdf8', 17);
+            spawnParticles(item.x, item.y, '#38bdf8', 16, 170);
+            return;
+          }
+
+          streak = 0;
+          triggerShake(8, 0.25);
+
+          if (item.typeKey === 'quiz') {
+            SFX.hitHazard();
+            applyGpaChange(def.gpa);
+            addPopup(item.x, item.y - 10, '-25 GPA', '#f87171', 16);
+            spawnParticles(item.x, item.y, '#f87171', 16, 160);
+          } else if (item.typeKey === 'phone') {
+            SFX.stun();
+            player.stunTimer = 1.4;
+            addPopup(player.x, player.y - 44, 'STUNNED 1.4s!', '#fb7185', 16);
+            spawnParticles(item.x, item.y, '#fb7185', 16, 150);
+          } else if (item.typeKey === 'anchor') {
+            SFX.hitHazard();
+            if (gradeIndex > 0) {
+              gradeIndex -= 1;
+              gpa = 50;
+              addPopup(player.x, player.y - 48, `DROPPED TO ${GRADES[gradeIndex].label}!`, '#f87171', 17);
+            } else {
+              gpa = 0;
+              addPopup(player.x, player.y - 44, 'ROCK BOTTOM!', '#f87171', 16);
+            }
+            spawnParticles(item.x, item.y, '#94a3b8', 20, 180);
+          }
+        }
+      }
+
+      // --- Drawing Functions ---
+      function drawBackground() {
+        // Classroom upper wall
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+        wallGrad.addColorStop(0, '#1e293b');
+        wallGrad.addColorStop(1, '#263449');
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, W, FLOOR_Y);
+
+        // Green Chalkboard
+        const boardX = 22;
+        const boardY = HUD_HEIGHT + 18;
+        const boardW = W - 44;
+        const boardH = 385;
+
+        // Wooden frame
+        ctx.fillStyle = '#78350f';
+        roundRect(ctx, boardX - 8, boardY - 8, boardW + 16, boardH + 16, 10);
+        ctx.fill();
+
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 2;
+        roundRect(ctx, boardX - 8, boardY - 8, boardW + 16, boardH + 16, 10);
+        ctx.stroke();
+
+        // Chalkboard slate green surface
+        const chalkGrad = ctx.createRadialGradient(W / 2, boardY + boardH * 0.4, 30, W / 2, boardY + boardH * 0.5, 290);
+        chalkGrad.addColorStop(0, '#1f4d3a');
+        chalkGrad.addColorStop(1, '#133527');
+        ctx.fillStyle = chalkGrad;
+        roundRect(ctx, boardX, boardY, boardW, boardH, 4);
+        ctx.fill();
+
+        // Subtle chalk dust & math/GPA formulas
+        ctx.save();
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.13)';
+        ctx.strokeStyle = 'rgba(241, 245, 249, 0.12)';
+        ctx.font = 'italic 15px Georgia, serif';
+        ctx.fillText('GPA = Σ(Credit × Grade) / ΣCredits', boardX + 20, boardY + 42);
+        ctx.font = '14px "Courier New", monospace';
+        ctx.fillText('lim (Study → ∞) Grade = A+', boardX + 24, boardY + 80);
+        ctx.fillText('E = mc²   |   a² + b² = c²', boardX + 215, boardY + 125);
+        ctx.fillText('f(x) = ∫(Focus) dx + C', boardX + 26, boardY + 175);
+        ctx.fillText('P(Pass) = 1 - P(Procrastinate)', boardX + 160, boardY + 235);
+        ctx.fillText('F → D → C → B → A → A+', boardX + 120, boardY + 305);
+
+        // Chalk parabola sketch
+        ctx.beginPath();
+        ctx.moveTo(boardX + 45, boardY + 345);
+        ctx.quadraticCurveTo(boardX + 95, boardY + 245, boardX + 145, boardY + 345);
+        ctx.stroke();
+
+        // Chalk tray at bottom of chalkboard
+        ctx.fillStyle = '#5c280b';
+        ctx.fillRect(boardX - 10, boardY + boardH + 4, boardW + 20, 10);
+        // Chalk sticks
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(boardX + 30, boardY + boardH + 1, 22, 4);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(boardX + 60, boardY + boardH + 1, 18, 4);
+        ctx.restore();
+
+        // Wooden floor
+        const floorGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, H);
+        floorGrad.addColorStop(0, '#92400e');
+        floorGrad.addColorStop(0.25, '#78350f');
+        floorGrad.addColorStop(1, '#451a03');
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, FLOOR_Y, W, H - FLOOR_Y);
+
+        // Floor top trim
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(0, FLOOR_Y, W, 4);
+
+        // Wood planks
+        ctx.strokeStyle = 'rgba(28, 12, 2, 0.38)';
+        ctx.lineWidth = 1.5;
+        for (let py = FLOOR_Y + 18; py < H; py += 18) {
+          ctx.beginPath();
+          ctx.moveTo(0, py);
+          ctx.lineTo(W, py);
+          ctx.stroke();
+        }
+        for (let px = 40; px < W; px += 95) {
+          ctx.beginPath();
+          ctx.moveTo(px, FLOOR_Y + 4);
+          ctx.lineTo(px - 18, H);
+          ctx.stroke();
+        }
+      }
+
+      function drawPlayer() {
+        const px = player.x;
+        const py = player.y;
+        const bob = Math.abs(player.vx) > 5 || pointerActive ? Math.sin(player.walkPhase) * 2.5 : Math.sin(bgTime * 3) * 1.0;
+
+        ctx.save();
+        ctx.translate(px, py + bob);
+
+        // Shadow on wooden floor
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, 31 - bob, 22, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Protective blue shield aura
+        if (shieldTimer > 0) {
+          const pulse = 0.75 + Math.sin(bgTime * 10) * 0.25;
+          const shieldGrad = ctx.createRadialGradient(0, -2, 16, 0, -2, 46);
+          shieldGrad.addColorStop(0, 'rgba(56, 189, 248, 0.05)');
+          shieldGrad.addColorStop(0.75, `rgba(56, 189, 248, ${0.28 * pulse})`);
+          shieldGrad.addColorStop(1, 'rgba(186, 230, 253, 0.75)');
+          ctx.fillStyle = shieldGrad;
+          ctx.beginPath();
+          ctx.arc(0, -2, 44, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = `rgba(125, 211, 252, ${0.85 * pulse})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, -2, 44, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Backpack (peeking behind shoulders)
+        ctx.fillStyle = '#334155';
+        roundRect(ctx, -20, -10, 40, 28, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, -20, -10, 40, 28, 8);
+        ctx.stroke();
+
+        // Legs / Sneakers
+        const legSwing = Math.abs(player.vx) > 5 ? Math.sin(player.walkPhase) * 4 : 0;
+        ctx.fillStyle = '#1e293b';
+        roundRect(ctx, -12, 16, 9, 13 + legSwing * 0.3, 3);
+        ctx.fill();
+        roundRect(ctx, 3, 16, 9, 13 - legSwing * 0.3, 3);
+        ctx.fill();
+
+        // Sneakers
+        ctx.fillStyle = '#f8fafc';
+        roundRect(ctx, -14, 25 + legSwing * 0.3, 12, 6, 3);
+        ctx.fill();
+        roundRect(ctx, 2, 25 - legSwing * 0.3, 12, 6, 3);
+        ctx.fill();
+
+        // Hoodie torso
+        const hoodieColor = player.stunTimer > 0 ? '#64748b' : '#2563eb';
+        const hoodieDark = player.stunTimer > 0 ? '#475569' : '#1d4ed8';
+        ctx.fillStyle = hoodieColor;
+        roundRect(ctx, -16, -12, 32, 30, 9);
+        ctx.fill();
+
+        // Hoodie front pocket
+        ctx.fillStyle = hoodieDark;
+        roundRect(ctx, -10, 6, 20, 9, 4);
+        ctx.fill();
+
+        // Backpack straps on chest
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-10, -11);
+        ctx.lineTo(-11, 12);
+        ctx.moveTo(10, -11);
+        ctx.lineTo(11, 12);
+        ctx.stroke();
+
+        // Hoodie drawstrings
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-4, -9);
+        ctx.lineTo(-4, 1);
+        ctx.moveTo(4, -9);
+        ctx.lineTo(4, 1);
+        ctx.stroke();
+
+        // Hood collar
+        ctx.fillStyle = hoodieDark;
+        ctx.beginPath();
+        ctx.ellipse(0, -12, 14, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Head
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(0, -23, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hair / Cap-like bangs
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(0, -26, 13.2, Math.PI, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(-4, -31, 7, 4, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Eyes
+        const eyeOffset = player.facing * 2;
+        if (player.stunTimer > 0) {
+          // Stunned X eyes
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          [-4, 4].forEach((ex) => {
+            ctx.beginPath();
+            ctx.moveTo(ex - 2, -24);
+            ctx.lineTo(ex + 2, -20);
+            ctx.moveTo(ex + 2, -24);
+            ctx.lineTo(ex - 2, -20);
+            ctx.stroke();
+          });
+
+          // Spinning dizzy stars above head
+          for (let s = 0; s < 3; s++) {
+            const ang = bgTime * 7 + (s * Math.PI * 2) / 3;
+            const sx = Math.cos(ang) * 16;
+            const sy = -42 + Math.sin(ang) * 4;
+            ctx.fillStyle = '#fb7185';
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('⚡', sx, sy);
+          }
+        } else {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(-4 + eyeOffset, -22, 2, 0, Math.PI * 2);
+          ctx.arc(4 + eyeOffset, -22, 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Smile
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(eyeOffset * 0.5, -19, 4, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawWarnings() {
+        warnings.forEach((w) => {
+          const flash = Math.sin(bgTime * 28) > 0 ? 1 : 0.45;
+          ctx.save();
+          ctx.translate(w.x, w.y);
+
+          // Red warning triangle / badge
+          ctx.fillStyle = `rgba(239, 68, 68, ${0.9 * flash})`;
+          ctx.beginPath();
+          ctx.arc(0, 0, 15, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#fecaca';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('!', 0, 1);
+
+          // Dashed drop line hint
+          ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 * flash})`;
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 18);
+          ctx.lineTo(0, 72);
+          ctx.stroke();
+
+          ctx.restore();
+        });
+      }
+
+      function drawItems() {
+        items.forEach((item) => {
+          const { x, y, def } = item;
+          ctx.save();
+          ctx.translate(x, y);
+
+          // Glowing circular halo
+          const pulse = 1 + Math.sin(item.wobbleSeed) * 0.08;
+          const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, def.radius * 1.45 * pulse);
+          grad.addColorStop(0, def.halo + '66');
+          grad.addColorStop(0.65, def.halo + '33');
+          grad.addColorStop(1, def.halo + '00');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, 0, def.radius * 1.45 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+          ctx.beginPath();
+          ctx.arc(0, 0, def.radius - 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = def.halo;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Emoji
+          ctx.font = '22px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(def.emoji, 0, 1);
+
+          // Mini label pill below
+          ctx.font = '800 9.5px sans-serif';
+          const textW = ctx.measureText(def.label).width + 10;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          roundRect(ctx, -textW / 2, def.radius + 2, textW, 14, 5);
+          ctx.fill();
+          ctx.fillStyle = def.halo;
+          ctx.fillText(def.label, 0, def.radius + 9.5);
+
+          ctx.restore();
+        });
+      }
+
+      function drawParticlesAndPopups() {
+        particles.forEach((p) => {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        popups.forEach((pop) => {
+          const alpha = Math.max(0, Math.min(1, pop.life * 1.4));
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.font = `800 ${pop.size}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.strokeText(pop.text, pop.x, pop.y);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.restore();
+        });
+      }
+
+      function drawFeverAura() {
+        if (feverTimer <= 0) return;
+        const pulse = 0.55 + Math.sin(bgTime * 12) * 0.25;
+        ctx.save();
+        ctx.strokeStyle = `rgba(250, 204, 21, ${0.85 * pulse})`;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, W - 10, H - 10);
+
+        // Top fever banner
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.92)';
+        roundRect(ctx, W / 2 - 92, HUD_HEIGHT + 8, 184, 22, 11);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`🔥 EXAM FEVER 2× · ${feverTimer.toFixed(1)}s`, W / 2, HUD_HEIGHT + 19.5);
+        ctx.restore();
+      }
+
+      function drawHUD() {
+        // Top HUD Bar
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillRect(0, 0, W, HUD_HEIGHT);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, HUD_HEIGHT);
+        ctx.lineTo(W, HUD_HEIGHT);
+        ctx.stroke();
+
+        const g = GRADES[gradeIndex];
+
+        // 1. Grade Badge
+        ctx.fillStyle = g.bg;
+        roundRect(ctx, 12, 10, 50, 50, 12);
+        ctx.fill();
+        ctx.strokeStyle = g.color;
+        ctx.lineWidth = 2;
+        roundRect(ctx, 12, 10, 50, 50, 12);
+        ctx.stroke();
+
+        ctx.fillStyle = g.color;
+        ctx.font = '900 24px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(g.label, 37, 36);
+
+        // 2. Segmented GPA Progress Bar (0..100)
+        const barX = 74;
+        const barY = 34;
+        const barW = 162;
+        const barH = 16;
+        const segments = 10;
+        const segGap = 3;
+        const segW = (barW - segGap * (segments - 1)) / segments;
+        const filledSegments = gradeIndex === GRADES.length - 1 ? segments : Math.floor((gpa / 100) * segments);
+        const partialFill = ((gpa % 10) / 10);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 10px sans-serif';
+        ctx.textAlign = 'left';
+        const nextLabel = gradeIndex === GRADES.length - 1 ? 'MAX GRADE!' : `GPA ${Math.floor(gpa)}/100 → ${GRADES[gradeIndex + 1].label}`;
+        ctx.fillText(nextLabel, barX, 20);
+
+        for (let s = 0; s < segments; s++) {
+          const sx = barX + s * (segW + segGap);
+          ctx.fillStyle = 'rgba(51, 65, 85, 0.85)';
+          roundRect(ctx, sx, barY, segW, barH, 3);
+          ctx.fill();
+
+          if (s < filledSegments) {
+            ctx.fillStyle = feverTimer > 0 ? '#facc15' : g.color;
+            roundRect(ctx, sx, barY, segW, barH, 3);
+            ctx.fill();
+          } else if (s === filledSegments && gradeIndex < GRADES.length - 1 && partialFill > 0) {
+            ctx.fillStyle = (feverTimer > 0 ? '#facc15' : g.color) + 'aa';
+            roundRect(ctx, sx, barY, segW * partialFill, barH, 3);
+            ctx.fill();
+          }
+        }
+
+        // 3. 60-second Countdown Timer
+        const urgent = timeLeft <= 10;
+        const timerColor = urgent ? (Math.sin(bgTime * 12) > 0 ? '#f87171' : '#fecaca') : '#f8fafc';
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+        roundRect(ctx, 250, 12, 82, 46, 10);
+        ctx.fill();
+        ctx.strokeStyle = urgent ? 'rgba(248, 113, 113, 0.7)' : 'rgba(148, 163, 184, 0.2)';
+        ctx.lineWidth = 1.2;
+        roundRect(ctx, 250, 12, 82, 46, 10);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SEMESTER', 291, 23);
+
+        ctx.fillStyle = timerColor;
+        ctx.font = '800 19px monospace';
+        ctx.fillText(`${Math.ceil(timeLeft)}s`, 291, 43);
+
+        // 4. Score & Streak
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 9px sans-serif';
+        ctx.fillText('SCORE', W - 14, 20);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 17px sans-serif';
+        ctx.fillText(score.toLocaleString(), W - 14, 37);
+
+        ctx.fillStyle = streak >= 5 ? '#fde047' : '#38bdf8';
+        ctx.font = '700 11px sans-serif';
+        ctx.fillText(`🔥 Streak: ${streak}`, W - 14, 56);
+      }
+
+      function roundRect(context, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        context.beginPath();
+        context.moveTo(x + radius, y);
+        context.arcTo(x + w, y, x + w, y + h, radius);
+        context.arcTo(x + w, y + h, x, y + h, radius);
+        context.arcTo(x, y + h, x, y, radius);
+        context.arcTo(x, y, x + w, y, radius);
+        context.closePath();
+      }
+
+      function render() {
+        ctx.save();
+        if (shakeTimer > 0) {
+          const sx = (Math.random() - 0.5) * shakeIntensity * 2;
+          const sy = (Math.random() - 0.5) * shakeIntensity * 2;
+          ctx.translate(sx, sy);
+        }
+
+        drawBackground();
+        drawWarnings();
+        drawItems();
+        drawPlayer();
+        drawParticlesAndPopups();
+        drawFeverAura();
+        drawHUD();
+
+        ctx.restore();
+      }
+
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+        lastTime = timestamp;
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
